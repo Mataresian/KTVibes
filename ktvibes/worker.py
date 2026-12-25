@@ -5,7 +5,7 @@ import logging
 import time
 from pathlib import Path
 import soundfile as sf
-from . import align, guides, songbook, stems, youtube, lyrics
+from . import align, gpu_client, guides, songbook, stems, youtube, lyrics
 
 log = logging.getLogger(__name__)
 TIMING_VERSION = 11  # bump when alignment changes, so cached timing is rebuilt
@@ -15,6 +15,8 @@ LYRICS_RECHECK = 7 * 86400  # a song LRCLIB had no lyrics for is looked up again
 STARTED = time.time()  # energy-only timing (aligner failed) cached before this run is retried once
 
 def separate(source, destination, progress=None):
+    if gpu_client.url():
+        return gpu_client.separate(source, destination, progress)
     # Keep model imports off the server startup path.
     from .separate import separate as separate_audio
     return separate_audio(source, destination, progress)
@@ -90,7 +92,10 @@ def timed_lyrics(folder: Path, raw: str, samples_path: Path, lines: list[dict], 
     aligned = True
     try:
         # Forced alignment on the vocals; lines it cannot place keep the energy estimate.
-        align.align(lines, samples, rate, progress=progress)
+        if gpu_client.url():
+            gpu_client.align(lines, samples_path, progress=progress)
+        else:
+            align.align(lines, samples, rate, progress=progress)
     except Exception:
         log.exception("Forced alignment unavailable for %s", folder.name)
         aligned = False
@@ -107,6 +112,13 @@ videos = {}
 
 def warm_models():
     """Both models take seconds to load; load them while the server starts, not when the first song is queued."""
+    if gpu_client.url():
+        # The GPU server loads its own; just say early if it can't be used.
+        try:
+            log.info("GPU server %s is ready (%s)", gpu_client.url(), gpu_client.check())
+        except Exception as exc:
+            log.warning("%s", exc)
+        return
     from . import separate as separation
     for name, load in (("separation", separation.warm), ("alignment", align.warm)):
         try:

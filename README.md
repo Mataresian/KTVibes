@@ -150,9 +150,39 @@ Songs cached as FLAC by older versions are converted to the smaller format the n
 | `KTVIBES_CACHE` | `./cache` | Where songs are stored, roughly 30 to 70 MB each, mostly video. The desktop apps use [their own folders](#desktop-apps) |
 | `KTVIBES_COOKIES_FROM_BROWSER` | unset | If songs fail with "Sign in to confirm you're not a bot", set this to a browser you're signed in to YouTube with (`chrome`, `firefox`, `edge`, `safari`…), and KTVibes uses its YouTube cookies |
 | `KTVIBES_VIDEO_HEIGHT` | `720` | Highest music video resolution to download, e.g. `1080` (about twice the size) |
+| `KTVIBES_GPU_URL` | unset | Send vocal separation and lyric timing to a [GPU server](#gpu-on-another-machine), e.g. `http://192.168.1.20:8766` |
+| `KTVIBES_GPU_TOKEN` | unset | Shared secret between KTVibes and the GPU server |
+| `KTVIBES_GPU_HOST`, `KTVIBES_GPU_PORT` | `0.0.0.0`, `8766` | Where the GPU server listens (set on that machine) |
 | `KTVIBES_OPEN_BROWSER` | unset | Set to `1` to open the TV page in the default browser when KTVibes starts. The desktop apps do this |
 
 Run a single server process: the queue and the GPU models live in memory.
+
+### GPU on another machine
+
+The computer by the TV can hand vocal separation and lyric timing to another machine with a better GPU. Downloads, lyrics lookup, the song cache and both web pages stay on the KTVibes computer.
+
+**On the GPU machine**, install KTVibes from this repository (it needs `ffmpeg`), pick a long random token, and start the GPU server:
+
+```bash
+export KTVIBES_GPU_TOKEN='paste-a-long-random-string'
+uv run ktvibes-gpu
+```
+
+For a CPU-only server, add the `--no-group cu128 --group cpu` flags. The server won't listen on the network without a token.
+
+**On the KTVibes computer**, use the same token:
+
+```bash
+export KTVIBES_GPU_URL='http://192.168.1.20:8766'
+export KTVIBES_GPU_TOKEN='paste-a-long-random-string'
+uv run --no-group cu128 --group cpu ktvibes
+```
+
+On Windows PowerShell, set them with `$env:KTVIBES_GPU_URL = '...'`. A computer that only hands off GPU work can use the CPU build of PyTorch, which saves several GB.
+
+- Keep both machines on the same KTVibes version.
+- There is no local fallback. If the server can't be reached, a new song fails with a message and a **Retry** button. If only lyric timing fails, the song plays with estimated timing.
+- Traffic is plain HTTP, including the token. Over an untrusted network, use a VPN such as Tailscale or WireGuard, or put HTTPS in front of the server.
 
 ## Roadmap
 

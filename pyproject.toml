@@ -24,6 +24,7 @@ dependencies = [
 
 [project.scripts]
 ktvibes = "ktvibes.main:run"
+ktvibes-gpu = "ktvibes.gpu_server:run"
 
 [build-system]
 requires = ["hatchling"]

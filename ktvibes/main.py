@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from .queue import State
-from . import lyrics, songbook, stems, worker, youtube
+from . import gpu_client, lyrics, songbook, stems, worker, youtube
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("KTVIBES_CACHE", ROOT / "cache"))
@@ -441,4 +441,6 @@ def run():
         print(f"WARNING: {', '.join(missing)} not found on PATH. Songs can't be prepared until it is installed.\n"
               "If you just installed it, open a new terminal and run ktvibes again.", flush=True)
     print(f"TV: http://localhost:{PORT}\nPhone remote: {remote_url()}", flush=True)
+    if gpu_client.url():
+        print(f"Vocal separation and lyric timing run on the GPU server at {gpu_client.url()}", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=PORT)
